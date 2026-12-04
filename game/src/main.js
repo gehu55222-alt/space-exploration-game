@@ -120,6 +120,7 @@ function applyShot(name) {
     game.ship.x = halo.x - 140;
     game.ship.y = halo.y + 110;
     game.ship.angle = Math.atan2(halo.y - game.ship.y, halo.x - game.ship.x);
+    game.ship.thrusting = true; // engine flame visible in the cover shot
     game.hint = 'Press SPACE to scan Halo';
   } else if (name === 'survey') {
     // A scan in progress on the Signal, five discoveries already logged.
@@ -160,6 +161,12 @@ function applyShot(name) {
     game.state = 'win';
   }
   centreCamera();
+  if (name === 'play') {
+    // Comet Vessa lands dead-centre on the DATA bar at the default framing
+    // (screen ~886, 21, glow radius 40); drop the camera 80px so its glow
+    // clears the bar. Staging only — live play re-centres every frame.
+    game.cam.y = Math.max(0, game.cam.y - 80);
+  }
 }
 
 function centreCamera() {

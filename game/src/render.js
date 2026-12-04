@@ -38,7 +38,7 @@ function bar(ctx, x, y, w, h, frac, fill, label) {
   roundRect(ctx, x, y, Math.max(4, w * clamp(frac, 0, 1)), h, 4);
   ctx.fill();
   ctx.fillStyle = '#e8f0ff';
-  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, x + 6, y + h / 2 + 0.5);
@@ -282,9 +282,13 @@ function drawAnomaly(ctx, body, time) {
 }
 
 function drawShip(ctx, ship, time) {
+  // The hull is drawn 1.75x so the ship reads at thumbnail size; collision
+  // still uses CONFIG.shipRadius, so this is visual only.
+  const S = 1.75;
   ctx.save();
   ctx.translate(ship.x, ship.y);
   ctx.rotate(ship.angle);
+  ctx.scale(S, S);
   // Engine flame while thrusting.
   if (ship.thrusting) {
     const flick = 16 + Math.sin(time * 42) * 5;
@@ -324,12 +328,12 @@ function drawShip(ctx, ship, time) {
   ctx.fill();
   ctx.restore();
 
-  // Shield flash right after a hit.
+  // Shield flash right after a hit (radius matches the scaled hull).
   if (ship.invuln > 0) {
     ctx.strokeStyle = `rgba(126, 231, 255, ${0.35 + 0.35 * Math.sin(time * 18)})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(ship.x, ship.y, 26, 0, TAU);
+    ctx.arc(ship.x, ship.y, 46, 0, TAU);
     ctx.stroke();
   }
 }
@@ -429,12 +433,15 @@ function drawHud(ctx, game) {
     '#9fb4d8',
   );
 
-  // Top-centre resource bar.
-  const bw = 150;
+  // Top-centre resource bars, sized to stay legible at thumbnail scale.
+  // 980 is all the data on offer: 740 from the six planets, 240 from the
+  // three anomalies, so the DATA bar now shows real survey progress.
+  const bw = 170;
+  const bh = 28;
   const bx = CONFIG.viewW / 2 - bw * 1.5 - 12;
-  bar(ctx, bx, 14, bw, 20, game.fuel / CONFIG.fuelMax, '#ffb02e', `FUEL ${Math.round(game.fuel)}`);
-  bar(ctx, bx + bw + 12, 14, bw, 20, game.hull / CONFIG.hullMax, '#57d977', `HULL ${Math.round(game.hull)}`);
-  bar(ctx, bx + (bw + 12) * 2, 14, bw, 20, 1, '#7ee7ff', `DATA ${game.data}`);
+  bar(ctx, bx, 14, bw, bh, game.fuel / CONFIG.fuelMax, '#ffb02e', `FUEL ${Math.round(game.fuel)}`);
+  bar(ctx, bx + bw + 12, 14, bw, bh, game.hull / CONFIG.hullMax, '#57d977', `HULL ${Math.round(game.hull)}`);
+  bar(ctx, bx + (bw + 12) * 2, 14, bw, bh, game.data / 980, '#7ee7ff', `DATA ${game.data}`);
   text(ctx, `SURVEYED ${surveyed}/6`, CONFIG.viewW - 18, 26, 'bold 15px system-ui, sans-serif', '#ffd76a', 'right', 'middle');
 
   // Discovery log, right side.
@@ -461,9 +468,21 @@ function drawHud(ctx, game) {
       ctx.arc(logX + 20, ly - 4, 4, 0, TAU);
       ctx.fill();
       text(ctx, `${e.name}  +${e.data}`, logX + 32, ly, 'bold 12px system-ui, sans-serif', '#eaf2ff');
-      const lines = wrapText(ctx, e.blurb, 216);
+      // Wrap at the 11px the blurb is drawn in (it was measured at 12px,
+      // so blurbs wrapped to three lines and the third was silently lost).
       ctx.font = '11px system-ui, sans-serif';
-      for (const ln of lines.slice(0, 2)) {
+      const lines = wrapText(ctx, e.blurb, 216);
+      const shown = lines.slice(0, 2);
+      if (lines.length > 2) {
+        // More blurb than the two lines shown: end the second line with
+        // an ellipsis instead of cutting a sentence mid-phrase.
+        let last = shown[1];
+        while (last.length > 0 && ctx.measureText(`${last}…`).width > 216) {
+          last = last.replace(/\s*\S+$/, '');
+        }
+        shown[1] = `${last}…`;
+      }
+      for (const ln of shown) {
         ly += 15;
         text(ctx, ln, logX + 32, ly, '11px system-ui, sans-serif', '#9fb4d8');
       }
